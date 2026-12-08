@@ -1,15 +1,19 @@
 package io.quarkusdroneshop.inventory.infrastructure;
 
+import io.debezium.outbox.quarkus.ExportedEvent;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkusdroneshop.inventory.domain.Inventory;
 import io.quarkusdroneshop.inventory.domain.Item;
 import io.quarkusdroneshop.inventory.domain.ProductMaster;
+import io.quarkusdroneshop.inventory.domain.events.RestockCompletedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -19,6 +23,9 @@ import java.util.stream.Stream;
 public class InventoryRepository implements PanacheRepository<Inventory> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(InventoryRepository.class);
+
+    @Inject
+    Event<ExportedEvent<?, ?>> event;
 
     public Inventory findByItem(final Item item) {
         LOGGER.debug("findByItem: {}", item);
@@ -53,6 +60,12 @@ public class InventoryRepository implements PanacheRepository<Inventory> {
                     0);
             inventory.persistAndFlush();
             LOGGER.debug("persisted: {}", inventory);
+
+            // 起動直後の初期在庫を drone-component-stock データプロダクト
+            // (dataproduct-component-stock-quantity) へ公開する。これが無いと、補充が一度も
+            // 行われていない環境では QDCA10/QDCA10pro が全品目を在庫 0 (欠品) と判断し、
+            // 起動直後の注文がすべて eighty-six になる。Outbox は同一トランザクションで書かれる。
+            event.fire(RestockCompletedEvent.from(inventory));
         });
     }
 }
