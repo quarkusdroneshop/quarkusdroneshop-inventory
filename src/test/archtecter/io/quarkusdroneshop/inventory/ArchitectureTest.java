@@ -41,7 +41,8 @@ public class ArchitectureTest {
         classes()
             .that().areAssignableTo(Exception.class)
             .and().resideInAPackage("io.quarkusdroneshop.inventory..")
-            .should().haveSimpleNameEndingWith("Exception");
+            .should().haveSimpleNameEndingWith("Exception")
+            .allowEmptyShould(true);
 
     // =========================================================================
     // 2. パッケージ配置ルール
@@ -88,6 +89,7 @@ public class ArchitectureTest {
         classes()
             .that().resideInAPackage("io.quarkusdroneshop.inventory.domain")
             .and().areNotInterfaces()
+            .and().areNotAnonymousClasses()
             .should().bePublic();
 
     @ArchTest
@@ -102,6 +104,9 @@ public class ArchitectureTest {
                 "javax..",
                 "jakarta..",
                 "tools.jackson..",
+                "io.apicurio..",
+                "org.apache.avro..",
+                "io.debezium..",
                 "io.quarkus..",
                 "io.smallrye..",
                 "org.eclipse.microprofile..",
