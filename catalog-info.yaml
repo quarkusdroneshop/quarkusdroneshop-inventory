@@ -40,6 +40,9 @@ kind: API
 metadata:
   name: kafka-bsite-inventory-in
   description: "Kafka トピック: shop-asite.inventory-in（在庫補充指示受信）"
+  tags:
+    - kafka
+    - kafka-topic
   annotations:
     backstage.io/kubernetes-cluster: b-cluster
     openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-bsite%3A9094.inventory-in/schema"
@@ -83,6 +86,9 @@ kind: API
 metadata:
   name: kafka-bsite-inventory-out
   description: "Kafka トピック: inventory-out（在庫更新通知）"
+  tags:
+    - kafka
+    - kafka-topic
   annotations:
     backstage.io/kubernetes-cluster: b-cluster
     openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-bsite%3A9094.inventory-out/schema"
