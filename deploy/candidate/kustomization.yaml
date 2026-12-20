@@ -1,0 +1,49 @@
+# テスト専用の inventory-candidate。Pipeline が起動し、DAST・E2E を実行して、終わったら消す (ArgoCD の管理外)
+#
+# inventory は、本番の Kafka を読み、DB に書く (補充の指示を受け、在庫を更新する)。candidate をそのままつなぐと、
+# 同じ Kafka グループ (inventory-group) で、実際の補充の指示を、横取りする。そのため、次のように、本番から切り離す。
+#   1. Kafka を読まない (inventory-in と component-stock-quantity の受信を無効にする。-D で渡す)
+#   2. DB は、専用のスキーマ droneshop_candidate_inventory を使う (Pipeline が作り、終わったら消す。表は Hibernate が作る)
+# inventory は、Kafka への送信 (mp.messaging.outgoing) を、持たない (inventory-out は、Debezium Outbox の経路)。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+nameSuffix: -candidate
+labels:
+  - pairs:
+      app: inventory-candidate
+    includeSelectors: true
+    includeTemplates: true
+patches:
+  - target: { kind: Deployment, name: inventory }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/name
+        value: inventory-candidate
+      - op: replace
+        path: /metadata/labels/app.kubernetes.io~1instance
+        value: quarkusdroneshop-inventory-candidate
+      - op: replace
+        path: /spec/template/metadata/labels/app.kubernetes.io~1instance
+        value: quarkusdroneshop-inventory-candidate
+      # ── 本番から切り離す ──
+      # Kafka の設定は、環境変数ではなく、-D (システムプロパティ) で渡す (ハイフンを含む名前は、環境変数では、別の設定になる)
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: >-
+          -Dquarkus.profile=prod
+          -Dmp.messaging.incoming.inventory-in.enabled=false
+          -Dmp.messaging.incoming.component-stock-quantity.enabled=false
+      # default-schema は、prod 専用ではない設定なので、普通の環境変数で、上書きできる
+      # (表の作成は、application.properties の drop-and-create のまま)
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: QUARKUS_HIBERNATE_ORM_DATABASE_DEFAULT_SCHEMA, value: droneshop_candidate_inventory }
+      # PGSQL_URL の currentSchema は、Pipeline が、candidate 用に差し替える
+  # nameSuffix は、Route の to.name (Service 名) までは、書き換えない
+  - target: { kind: Route, name: inventory }
+    patch: |-
+      - op: replace
+        path: /spec/to/name
+        value: inventory-candidate

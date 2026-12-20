@@ -209,7 +209,7 @@ spec:
         name: wapiti-scan
       params:
         - name: APP_NAME
-          value: "inventory"
+          value: "inventory-candidate"
         - name: NAMESPACE
           value: "quarkusdroneshop-demo"
       workspaces:
@@ -303,54 +303,113 @@ spec:
             #!/bin/bash
             set -e
 
-            APP=inventory
-            oc delete all -l app=$APP -n quarkusdroneshop-demo || true
-            oc delete bc/$APP -n quarkusdroneshop-demo || true
+            NS=quarkusdroneshop-demo
+            REPO=image-registry.openshift-image-registry.svc:5000/$NS/inventory
+            SCHEMA=droneshop_candidate_inventory   # candidate 専用の DB スキーマ。本番の droneshop には、絶対に触れない
 
-            # ── env を先読みしてから new-app（余分なロールアウトを防ぐ）──────
-            PGSQL_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.PGSQL_URL}')
-            PGSQL_USER=$(oc get secret droneshopdb-pguser-droneshopadmin -n quarkusdroneshop-demo -o=jsonpath='{.data.user}' | base64 --decode)
-            PGSQL_PASS=$(oc get secret droneshopdb-pguser-droneshopadmin -n quarkusdroneshop-demo -o=jsonpath='{.data.password}' | base64 --decode)
-            KAFKA_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.KAFKA_BOOTSTRAP_URLS}')
-            QUARKUS_LOG_LEVEL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.QUARKUS_LOG_LEVEL}')
-            QUARKUSDRONESHOP_LOG_LEVEL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.QUARKUSDRONESHOP_LOG_LEVEL}')
-            # component-stock-quantity (Avro) の読み込みに必要。未設定だと localhost:8080 (自分自身) を見に行き、HTML が返って落ちる
-            APICURIO_REGISTRY_URL=$(oc get configmap droneshop-config -n quarkusdroneshop-demo -o=jsonpath='{.data.APICURIO_REGISTRY_URL}')
+            # ── 1. イメージを作る。本番扱いの inventory (ArgoCD が管理) と、その ImageStream は、消さない ──
+            oc delete bc/inventory -n $NS || true
+            oc new-build --binary --name=inventory --image=registry.access.redhat.com/ubi10/openjdk-25:1.24 -n $NS || true
+            oc patch bc/inventory -n $NS --type=json -p '[{"op":"replace","path":"/spec/strategy/sourceStrategy/from","value":{"kind":"DockerImage","name":"registry.access.redhat.com/ubi10/openjdk-25:1.24"}}]'
+            oc start-build inventory --from-dir=target/quarkus-app/ --follow -n $NS
+            DIGEST=$(oc get istag inventory:latest -n $NS -o jsonpath='{.image.metadata.name}')
+            echo "ビルドしたイメージ: $REPO@$DIGEST"
 
-            oc new-build --binary --name=$APP --image=registry.access.redhat.com/ubi10/openjdk-25:1.24 -n quarkusdroneshop-demo
-            oc patch bc/$APP -n quarkusdroneshop-demo --type=json -p '[{"op":"replace","path":"/spec/strategy/sourceStrategy/from","value":{"kind":"DockerImage","name":"registry.access.redhat.com/ubi10/openjdk-25:1.24"}}]'
-            oc start-build $APP --from-dir=target/quarkus-app/ --follow -n quarkusdroneshop-demo
-            oc new-app $APP --name=$APP --allow-missing-images -n quarkusdroneshop-demo
+            # ── 2. candidate 専用の DB スキーマを、作り直す (空の状態から。テーブルは、inventory が作る) ──
+            PGPOD=$(oc get pod -n $NS -l postgres-operator.crunchydata.com/cluster=droneshopdb,postgres-operator.crunchydata.com/role=master -o jsonpath='{.items[0].metadata.name}')
+            echo "DB Pod: $PGPOD"
+            oc exec -n $NS $PGPOD -c database -- psql -U postgres -d droneshopdb -v ON_ERROR_STOP=1 \
+              -c "DROP SCHEMA IF EXISTS $SCHEMA CASCADE;" \
+              -c "CREATE SCHEMA $SCHEMA AUTHORIZATION droneshopadmin;"
 
-            # ── トポロジー用のラベル (Deployment と Pod のテンプレートの両方。Pod に無いと、トポロジーが Pod を見つけられない) ──
-            oc label deployment/$APP -n quarkusdroneshop-demo \
-              app.kubernetes.io/instance=quarkusdroneshop-$APP app.kubernetes.io/part-of=quarkusdroneshop \
-              app.kubernetes.io/name=$APP --overwrite
-            oc patch deployment/$APP -n quarkusdroneshop-demo --type=merge -p \
-              '{"spec":{"template":{"metadata":{"labels":{"app.kubernetes.io/instance":"quarkusdroneshop-'$APP'","app.kubernetes.io/part-of":"quarkusdroneshop","app.kubernetes.io/name":"'$APP'"}}}}}'
+            # ── 3. 隔離した inventory-candidate を起動する (DAST の対象。Kafka は読まず、DB は専用スキーマ) ──
+            # イメージ (digest) と DB の接続先は、起動の前に、1 回の apply で渡す。
+            # 起動の後に、oc set image / oc set env を重ねると、Pod が 2 つ同時に起動して、同じスキーマに表を作り合い、失敗する
+            PGSQL_URL=$(oc get configmap droneshop-config -n $NS -o jsonpath='{.data.PGSQL_URL}')
+            CAND_URL=$(echo "$PGSQL_URL" | sed "s/currentSchema=[^&]*/currentSchema=$SCHEMA/")
+            case "$CAND_URL" in *"currentSchema=$SCHEMA"*) ;; *) echo "ERROR: PGSQL_URL に currentSchema が無く、candidate の DB を分けられません"; exit 1;; esac
+            WORK=$(mktemp -d)
+            cp -r deploy $WORK/deploy
+            mkdir -p $WORK/deploy/final
+            cat > $WORK/deploy/final/kustomization.yaml <<EOK
+            apiVersion: kustomize.config.k8s.io/v1beta1
+            kind: Kustomization
+            resources:
+              - ../candidate
+            images:
+              - name: $REPO
+                newName: $REPO
+                digest: $DIGEST
+            patches:
+              - target: { kind: Deployment, name: inventory-candidate }
+                patch: |-
+                  apiVersion: apps/v1
+                  kind: Deployment
+                  metadata:
+                    name: inventory-candidate
+                  spec:
+                    template:
+                      spec:
+                        containers:
+                          - name: inventory-candidate
+                            env:
+                              - name: PGSQL_URL
+                                value: "$CAND_URL"
+                                valueFrom: null
+            EOK
+            oc delete -k deploy/candidate -n $NS --ignore-not-found=true || true
+            oc kustomize $WORK/deploy/final | grep -E "image:|currentSchema" | sed 's/jdbc:[^ ]*currentSchema/...currentSchema/'
+            oc apply -k $WORK/deploy/final -n $NS
+            if ! oc rollout status deployment/inventory-candidate -n $NS --timeout=600s; then
+              # 失敗の原因が、後片付け (finally) で消えてしまうので、先にログと状態を、出力に残す
+              echo "================ candidate が起動しません。診断の情報 ================"
+              oc get pods -n $NS -l app=inventory-candidate -o wide || true
+              for P in $(oc get pods -n $NS -l app=inventory-candidate -o name | head -3); do
+                echo "--- $P の状態"
+                oc get $P -n $NS -o jsonpath='{range .status.containerStatuses[*]}{.state}{" last="}{.lastState}{"\n"}{end}' || true
+                echo "--- $P の前回のログ (末尾 80 行)"
+                oc logs $P -n $NS --previous --tail=80 2>&1 || oc logs $P -n $NS --tail=80 2>&1 || true
+              done
+              oc get events -n $NS --sort-by=.lastTimestamp | grep -i candidate | tail -15 || true
+              exit 1
+            fi
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+    # 品質ゲートを通ったときだけ、自動で Sync する。通らないときは、OutOfSync のまま止め、人が ArgoCD で Sync する
+    - name: argocd-release
+      runAfter:
+        - pipeline-summary
+      taskRef:
+        kind: Task
+        name: argocd-release
+      params:
+        - name: APP_NAME
+          value: inventory
+        - name: NAMESPACE
+          value: quarkusdroneshop-demo
+        - name: APPLICATION
+          value: quarkusdroneshop-inventory
+        - name: REPORT_URL
+          value: $(tasks.pipeline-summary.results.report-url)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
 
-            # ── すべての env を 1 コマンドでセット（deployment名は new-app が生成する "$APP"）──
-            oc set env deployment/$APP \
-              JAVA_OPTS_APPEND="-Dquarkus.profile=prod" \
-              PGSQL_URL="$PGSQL_URL" \
-              PGSQL_USER="$PGSQL_USER" \
-              PGSQL_PASS="$PGSQL_PASS" \
-              KAFKA_BOOTSTRAP_URLS="$KAFKA_URL" \
-              QUARKUS_LOG_LEVEL="$QUARKUS_LOG_LEVEL" \
-              QUARKUSDRONESHOP_LOG_LEVEL="$QUARKUSDRONESHOP_LOG_LEVEL" \
-              APICURIO_REGISTRY_URL="$APICURIO_REGISTRY_URL" \
-              -n quarkusdroneshop-demo
-
-            # ── liveness/readiness プローブ設定 ────────────────────
-            oc set probe deployment/$APP --liveness --get-url=http://:8080/q/health/live --initial-delay-seconds=15 --period-seconds=15 -n quarkusdroneshop-demo
-            oc set probe deployment/$APP --readiness --get-url=http://:8080/q/health/ready --initial-delay-seconds=10 --period-seconds=10 -n quarkusdroneshop-demo
-
-            # Expose Route for /q/health checks from other clusters
-            oc expose svc/$APP -n quarkusdroneshop-demo || true
-            oc patch route $APP -n quarkusdroneshop-demo --type=merge -p '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}' || true
-            # HTTP は HTTPS へ転送する。ルーターの Cookie (Secure なし) と、HSTS の指摘 (DAST) への対応
-            oc annotate route $APP -n quarkusdroneshop-demo haproxy.router.openshift.io/disable_cookies=true --overwrite || true
-            oc annotate route $APP -n quarkusdroneshop-demo 'haproxy.router.openshift.io/hsts_header=max-age=31536000;includeSubDomains' --overwrite || true
+  finally:
+    # テスト専用の inventory-candidate と、その DB スキーマは、成功・失敗に関わらず、最後に必ず消す
+    - name: cleanup-candidate
+      taskRef:
+        kind: Task
+        name: push-app-task
+      params:
+        - name: SCRIPT
+          value: |
+            #!/bin/bash
+            NS=quarkusdroneshop-demo
+            oc delete -k deploy/candidate -n $NS --ignore-not-found=true || true
+            PGPOD=$(oc get pod -n $NS -l postgres-operator.crunchydata.com/cluster=droneshopdb,postgres-operator.crunchydata.com/role=master -o jsonpath='{.items[0].metadata.name}')
+            [ -n "$PGPOD" ] && oc exec -n $NS $PGPOD -c database -- psql -U postgres -d droneshopdb -c "DROP SCHEMA IF EXISTS droneshop_candidate_inventory CASCADE;" || true
       workspaces:
         - name: source
           workspace: shared-workspace
