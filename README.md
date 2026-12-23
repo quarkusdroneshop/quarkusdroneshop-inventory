@@ -3,7 +3,7 @@
 Quarkus ベースの在庫管理マイクロサービス。ドリンク製造マイクロサービス (QDCA10/QDCA10Pro) からの在庫切れ (86'd) イベントを受け取り、在庫補充コマンドを処理します。
 
 - **バージョン**: 5.0.0-SNAPSHOT
-- **Quarkus**: 3.33.2
+- **Quarkus**: 4.0.1
 
 ## アーキテクチャ
 
@@ -22,6 +22,7 @@ quarkusdroneshop-inventory
 |---|---|---|---|
 | inventory-in | `inventory-in` | `shop-asite.inventory-in` | 受信 |
 | inventory-out | `inventory-out` | `inventory-out` | 送信 |
+| component-stock-quantity | `dataproduct-component-stock-quantity` | 同左 | 受信 |
 
 ## 在庫補充コマンド例
 
