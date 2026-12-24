@@ -26,6 +26,10 @@ public class PartStock extends PanacheEntityBase {
 
     public int quantity;
 
+    /** 在庫がないとき、補充にかかる目安 (デモは秒で持つ)。 */
+    @Column(name = "restock_seconds", nullable = false)
+    public int restockSeconds = 120;
+
     @Column(name = "applied_work_order_ids", length = 8000, nullable = false)
     String applied = "";
 

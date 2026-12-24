@@ -67,7 +67,7 @@ public class PartsStockService {
     }
 
     /** 在庫数を置き換える。知らない部品は、ここで登録する。 */
-    public synchronized PartStock restock(String partId, int quantity) {
+    public synchronized PartStock restock(String partId, int quantity, Integer restockSeconds) {
         PartStock stock = QuarkusTransaction.requiringNew().call(() -> {
             PartStock found = PartStock.findById(partId);
             if (found == null) {
@@ -75,6 +75,9 @@ public class PartsStockService {
                 found.persist();
             } else {
                 found.restock(quantity);
+            }
+            if (restockSeconds != null) {
+                found.restockSeconds = restockSeconds;
             }
             return found;
         });
@@ -126,6 +129,7 @@ public class PartsStockService {
                 .getBytes(StandardCharsets.UTF_8)).toString());
         record.put("partId", stock.partId);
         record.put("quantity", stock.quantity);
+        record.put("restockSeconds", stock.restockSeconds);
         record.put("appliedWorkOrderIds", stock.appliedWorkOrderIds());
         record.put("updatedAt", stock.updatedAt.toEpochMilli());
         return Record.of(stock.partId, record);

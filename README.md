@@ -33,7 +33,7 @@ quarkusdroneshop-inventory
 | 入口 | 内容 |
 |---|---|
 | `GET /inventory/parts` | 一覧 |
-| `POST /inventory/parts/restock` | `{"partId":"CAMERA_4K","quantity":50}` で在庫数を置き換える。知らない部品は登録する |
+| `POST /inventory/parts/restock` | `{"partId":"CAMERA_4K","quantity":50}` で在庫数を置き換える。知らない部品は登録する。`restockSeconds` (補充の目安、秒) も指定できる |
 | `cmd-parts-consume` (受信) | 指図が使った部品を1個ずつ減らす。同じ `eventId` は1回だけ |
 | `dataproduct-parts-stock` (送信) | 部品ごとの在庫数と、反映した指図番号 (直近100件) |
 

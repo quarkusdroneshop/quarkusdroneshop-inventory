@@ -16,6 +16,11 @@
       "type": "int"
     },
     {
+      "name": "restockSeconds",
+      "type": "int",
+      "default": 120
+    },
+    {
       "name": "appliedWorkOrderIds",
       "type": {
         "type": "array",

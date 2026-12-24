@@ -44,7 +44,7 @@ class PartsStockTest {
 
     @Test
     void consumesOncePerEventAndPublishesAppliedWorkOrder() {
-        service.restock("TEST_PART", 2);
+        service.restock("TEST_PART", 2, null);
         service.consume("event-1", "WO-1", List.of("TEST_PART"));
         service.consume("event-1", "WO-1", List.of("TEST_PART"));
 
@@ -55,7 +55,7 @@ class PartsStockTest {
 
     @Test
     void quantityNeverGoesBelowZero() {
-        service.restock("EMPTY_PART", 0);
+        service.restock("EMPTY_PART", 0, null);
         service.consume("event-2", "WO-2", List.of("EMPTY_PART", "UNKNOWN_PART"));
 
         assertEquals(0, quantity("EMPTY_PART"));

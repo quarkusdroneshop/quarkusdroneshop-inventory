@@ -22,13 +22,13 @@ public class PartsResource {
     @Inject
     PartsStockService partsStockService;
 
-    public record Level(String partId, int quantity) {
+    public record Level(String partId, int quantity, int restockSeconds) {
         static Level from(PartStock stock) {
-            return new Level(stock.partId, stock.quantity);
+            return new Level(stock.partId, stock.quantity, stock.restockSeconds);
         }
     }
 
-    public record RestockRequest(String partId, Integer quantity) {
+    public record RestockRequest(String partId, Integer quantity, Integer restockSeconds) {
     }
 
     @GET
@@ -46,6 +46,9 @@ public class PartsResource {
         if (request.quantity() == null || request.quantity() < 0) {
             throw new BadRequestException("quantity must be >= 0");
         }
-        return Level.from(partsStockService.restock(request.partId(), request.quantity()));
+        if (request.restockSeconds() != null && request.restockSeconds() < 0) {
+            throw new BadRequestException("restockSeconds must be >= 0");
+        }
+        return Level.from(partsStockService.restock(request.partId(), request.quantity(), request.restockSeconds()));
     }
 }
