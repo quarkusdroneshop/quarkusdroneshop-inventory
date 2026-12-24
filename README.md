@@ -23,6 +23,8 @@ quarkusdroneshop-inventory
 | inventory-in | `inventory-in` | `shop-asite.inventory-in` | 受信 |
 | inventory-out | `inventory-out` | `inventory-out` | 送信 |
 | component-stock-quantity | `dataproduct-component-stock-quantity` | 同左 | 受信 |
+| parts-consume | `cmd-parts-consume` (失敗は `.dlq`) | 同左 | 受信 |
+| parts-stock | `dataproduct-parts-stock` | 同左 | 送信 |
 
 ## パーツ在庫
 
@@ -59,6 +61,8 @@ cd ../quarkusdroneshop-inventory
 | 変数名 | 説明 |
 |---|---|
 | `KAFKA_BOOTSTRAP_URLS` | Kafka ブローカー URL |
+| `APICURIO_REGISTRY_URL` | スキーマの取得先 |
+| `PGSQL_URL`、`PGSQL_PASS` | DB の接続先 (ユーザーは `droneshopadmin`) |
 
 ## パッケージング
 
