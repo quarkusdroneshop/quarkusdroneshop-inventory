@@ -1,5 +1,8 @@
 package io.quarkusdroneshop.inventory.infrastructure;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import org.junit.jupiter.api.AfterEach;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.reactive.messaging.kafka.Record;
@@ -68,5 +71,27 @@ class PartsStockTest {
         given().contentType("application/json").body("{\"partId\":\"CAMERA_4K\",\"quantity\":5}")
                 .post("/inventory/parts/restock").then().statusCode(200);
         assertEquals(5, quantity("CAMERA_4K"));
+    }
+
+    // ---- データ契約の品質条件 (request.md「データ契約」)。どのテストで出たメッセージも、満たすこと ----
+
+    @AfterEach
+    void publishedDataMeetsTheContract() {
+        for (var message : published()) {
+            GenericRecord r = message.getPayload().value();
+            assertFalse(r.get("partId").toString().isBlank(), r.toString());
+            assertTrue((int) r.get("quantity") >= 0 && (int) r.get("restockSeconds") >= 0, r.toString());
+        }
+    }
+
+    @Test
+    void stockIsPublishedForTheContractCheck() {
+        service.restock("TEST_PART", 1, null);
+        assertFalse(published().isEmpty());
+    }
+
+    private List<? extends org.eclipse.microprofile.reactive.messaging.Message<Record<String, GenericRecord>>> published() {
+        TestOutgoing<Record<String, GenericRecord>> sink = connector.sink("parts-stock");
+        return sink.sent();
     }
 }
