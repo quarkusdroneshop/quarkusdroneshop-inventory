@@ -8,7 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.List;
 
-/** 生産管理の消費の指示 (cmd-parts-consume) を受ける。 */
+/** 生産管理の消費の指示 (request-parts-consume) を受ける。 */
 @ApplicationScoped
 public class PartsConsumeListener {
 

@@ -23,7 +23,7 @@ quarkusdroneshop-inventory
 | inventory-in | `inventory-in` | `shop-asite.inventory-in` | 受信 |
 | inventory-out | `inventory-out` | `inventory-out` | 送信 |
 | component-stock-quantity | `dataproduct-component-stock-quantity` | 同左 | 受信 |
-| parts-consume | `cmd-parts-consume` (失敗は `.dlq`) | 同左 | 受信 |
+| parts-consume | `request-parts-consume` (失敗は `.dlq`) | 同左 | 受信 |
 | parts-stock | `dataproduct-parts-stock` | 同左 | 送信 |
 
 ## パーツ在庫
@@ -34,7 +34,7 @@ quarkusdroneshop-inventory
 |---|---|
 | `GET /inventory/parts` | 一覧 |
 | `POST /inventory/parts/restock` | `{"partId":"CAMERA_4K","quantity":50}` で在庫数を置き換える。知らない部品は登録する。`restockSeconds` (補充の目安、秒) も指定できる |
-| `cmd-parts-consume` (受信) | 指図が使った部品を1個ずつ減らす。同じ `eventId` は1回だけ |
+| `request-parts-consume` (受信) | 指図が使った部品を1個ずつ減らす。同じ `eventId` は1回だけ |
 | `dataproduct-parts-stock` (送信) | 部品ごとの在庫数と、反映した指図番号 (直近100件) |
 
 スキーマは `src/main/resources/avro` にあり、アプリは登録しません。在庫は、今のスキーマ生成の設定では再起動で初期値に戻ります。
