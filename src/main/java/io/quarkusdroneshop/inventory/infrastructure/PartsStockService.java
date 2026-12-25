@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -93,13 +95,17 @@ public class PartsStockService {
                 new ProcessedEvent(eventId).persist();
             }
             List<PartStock> stocks = new ArrayList<>();
-            for (String partId : partIds) {
+            // 同じ部品が個数の分だけ並ぶ。部品ごとにまとめて引き、指図番号は 1 回だけ記録する
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            partIds.forEach(id -> counts.merge(id, 1, Integer::sum));
+            for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+                String partId = entry.getKey();
                 PartStock stock = PartStock.findById(partId);
                 if (stock == null) {
                     LOGGER.warn("在庫を持たない部品です: {} (指図 {})", partId, workOrderId);
                     continue;
                 }
-                if (first && !stock.consume(workOrderId)) {
+                if (first && !stock.consume(workOrderId, entry.getValue())) {
                     LOGGER.warn("在庫が足りません: {} (指図 {})", partId, workOrderId);
                 }
                 stocks.add(stock);

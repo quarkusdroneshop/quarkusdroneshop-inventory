@@ -50,12 +50,10 @@ public class PartStock extends PanacheEntityBase {
         updatedAt = Instant.now();
     }
 
-    /** 1個使う。足りなくても 0 より下げない。戻り値は、引けたかどうか。 */
-    public boolean consume(String workOrderId) {
-        boolean enough = quantity > 0;
-        if (enough) {
-            quantity--;
-        }
+    /** 指図の分をまとめて使う。足りなくても 0 より下げない。戻り値は、全部引けたかどうか。 */
+    public boolean consume(String workOrderId, int count) {
+        boolean enough = quantity >= count;
+        quantity = Math.max(0, quantity - count);
         Deque<String> ids = new ArrayDeque<>(appliedWorkOrderIds());
         ids.addLast(workOrderId);
         while (ids.size() > APPLIED_LIMIT) {
