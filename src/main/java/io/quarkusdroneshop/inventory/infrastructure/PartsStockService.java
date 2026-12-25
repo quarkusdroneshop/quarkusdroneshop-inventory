@@ -36,7 +36,7 @@ import java.util.concurrent.TimeoutException;
 public class PartsStockService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PartsStockService.class);
-    private static final int INITIAL_QUANTITY = 99;
+    private static final int INITIAL_QUANTITY = 999;
     private static final Duration SEND_TIMEOUT = Duration.ofSeconds(30);
 
     private final Schema schema = schema("dataproduct-parts-stock");

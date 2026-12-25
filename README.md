@@ -28,7 +28,7 @@ quarkusdroneshop-inventory
 
 ## パーツ在庫
 
-オプション部品の在庫を持ちます。初期値は 99 で、`src/main/resources/parts-initial.txt` の部品を登録します。
+オプション部品の在庫を持ちます。初期値は 999 で、`src/main/resources/parts-initial.txt` の部品を登録します。
 
 | 入口 | 内容 |
 |---|---|
