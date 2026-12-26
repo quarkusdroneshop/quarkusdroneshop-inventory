@@ -1,6 +1,5 @@
 package io.quarkusdroneshop.inventory.infrastructure;
 
-import io.quarkusdroneshop.inventory.domain.RestockItemCommand;
 import io.smallrye.common.annotation.Blocking;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.slf4j.Logger;
@@ -17,14 +16,6 @@ public class KafkaService {
 
     @Inject
     InventoryService inventoryService;
-
-    @Incoming("inventory-in")
-    @Blocking
-    @Transactional
-    public void processRestockCommand(final RestockItemCommand restockItemCommand) {
-        logger.debug("\nRestockItemCommand Received: {}", restockItemCommand);
-        inventoryService.restockItem(restockItemCommand);
-    }
 
     // drone-component-stock データプロダクト (dataproduct-component-stock-quantity) を
     // 購読し、QDCA10/QDCA10pro 側の実消費 (component-stock-decrement 由来の upsert も含む)

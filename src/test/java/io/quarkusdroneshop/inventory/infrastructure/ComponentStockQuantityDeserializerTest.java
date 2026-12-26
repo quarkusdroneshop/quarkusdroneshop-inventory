@@ -2,7 +2,6 @@ package io.quarkusdroneshop.inventory.infrastructure;
 
 import io.apicurio.registry.serde.avro.AvroKafkaDeserializer;
 import io.quarkusdroneshop.inventory.domain.Item;
-import io.quarkusdroneshop.inventory.domain.RestockItemCommand;
 import org.apache.avro.Schema;
 import org.apache.avro.SchemaBuilder;
 import org.apache.avro.generic.GenericData;
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -95,10 +93,4 @@ public class ComponentStockQuantityDeserializerTest {
         verify(avro).close();
     }
 
-    @Test
-    void restockCommandIsReadFromJson() {
-        RestockItemCommand cmd = new RestockItemCommandDeserializer().deserialize("t",
-                "{\"item\":\"QDC_A102\",\"quantity\":7}".getBytes(StandardCharsets.UTF_8));
-        assertEquals(new RestockItemCommand(Item.QDC_A102, 7), cmd);
-    }
 }

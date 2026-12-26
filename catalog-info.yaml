@@ -29,58 +29,9 @@ spec:
   system: b-cluster
   dependsOn:
     - resource:shop-cluster-kafka-bsite
-    - resource:shop-bsite-inventory-in
     - resource:droneshopdb-bsite-postgresql
-  consumesApis:
-    - kafka-bsite-inventory-in
   providesApis:
     - kafka-bsite-inventory-out
----
-apiVersion: backstage.io/v1alpha1
-kind: API
-metadata:
-  name: kafka-bsite-inventory-in
-  description: "Kafka トピック: shop-asite.inventory-in（在庫補充指示受信）"
-  tags:
-    - kafka
-    - kafka-topic
-  annotations:
-    backstage.io/kubernetes-cluster: b-cluster
-    openmetadata/explore-url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-bsite%3A9094.inventory-in/schema"
-  links:
-    - url: "http://openmetadata-openmetadata.apps.cluster-8gdqh.8gdqh.sandbox2204.opentlc.com/topic/external-shop-cluster-kafka-bsite%3A9094.inventory-in/schema"
-      title: データカタログ
-      icon: dashboard
-spec:
-  type: asyncapi
-  lifecycle: production
-  owner: user:default/nmushino
-  system: b-cluster
-  definition: |
-    asyncapi: 2.6.0
-    info:
-      title: shop-asite.inventory-in
-      version: 1.0.0
-      description: 在庫補充指示を受信するトピック
-    servers:
-      production:
-        url: shop-cluster-kafka-bootstrap:9092
-        protocol: kafka
-    channels:
-      shop-asite.inventory-in:
-        description: 在庫補充コマンドを受信するトピック
-        subscribe:
-          operationId: receiveRestockCommand
-          message:
-            name: RestockItemCommand
-            contentType: application/json
-            payload:
-              type: object
-              properties:
-                item:
-                  type: string
-                quantity:
-                  type: integer
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API

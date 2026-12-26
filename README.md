@@ -9,7 +9,6 @@ Quarkus ベースの在庫管理マイクロサービス。ドローンの組立
 
 ```
 quarkusdroneshop-qdca10 / quarkusdroneshop-qdca10pro
-    │  inventory-in (dev) / shop-asite.inventory-in (prod) ──▶
     ▼
 quarkusdroneshop-inventory
     │
@@ -20,7 +19,6 @@ quarkusdroneshop-inventory
 
 | チャネル | dev トピック | prod トピック | 方向 |
 |---|---|---|---|
-| inventory-in | `inventory-in` | `shop-asite.inventory-in` | 受信 |
 | inventory-out | `inventory-out` | `inventory-out` | 送信 |
 | component-stock-quantity | `dataproduct-component-stock-quantity` | 同左 | 受信 |
 | parts-consume | `request-parts-consume` (失敗は `.dlq`) | 同左 | 受信 |
