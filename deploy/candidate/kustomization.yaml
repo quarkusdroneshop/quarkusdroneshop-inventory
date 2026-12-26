@@ -34,6 +34,9 @@ patches:
         value: >-
           -Dquarkus.profile=prod
           -Dmp.messaging.incoming.component-stock-quantity.enabled=false
+          -Dmp.messaging.incoming.parts-consume.enabled=false
+          -Dmp.messaging.incoming.parts-restock.enabled=false
+          -Dmp.messaging.incoming.inventory-restock.enabled=false
       # default-schema は、prod 専用ではない設定なので、普通の環境変数で、上書きできる
       # (表の作成は、application.properties の drop-and-create のまま)
       - op: add
