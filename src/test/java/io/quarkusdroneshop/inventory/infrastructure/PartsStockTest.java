@@ -57,6 +57,21 @@ class PartsStockTest {
     }
 
     @Test
+    void retriesPartsThatFailedToPublishAtStartupWithLatestQuantity() {
+        service.restock("RETRY_PART", 5, null);
+        service.markUnpublished("RETRY_PART");
+        service.markUnpublished("NO_SUCH_PART");   // 在庫に無い部品は、捨てる
+        service.restock("RETRY_PART", 7, null);    // 公開できなかったあとの更新。公開し直す値は、最新の 7
+        service.markUnpublished("RETRY_PART");
+
+        service.retryPublish();
+
+        assertTrue(service.unpublishedParts().isEmpty(), "残り: " + service.unpublishedParts());
+        assertEquals("RETRY_PART", lastPublished().get("partId").toString());
+        assertEquals(7, lastPublished().get("quantity"));
+    }
+
+    @Test
     void quantityNeverGoesBelowZero() {
         service.restock("EMPTY_PART", 0, null);
         service.consume("event-2", "WO-2", List.of("EMPTY_PART", "UNKNOWN_PART"));
