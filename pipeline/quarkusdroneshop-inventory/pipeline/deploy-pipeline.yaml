@@ -383,9 +383,30 @@ spec:
         - name: source
           workspace: shared-workspace
     # 品質ゲートを通ったときだけ、自動で Sync する。通らないときは、OutOfSync のまま止め、人が ArgoCD で Sync する
-    - name: argocd-release
+    # Sync の前に、candidate とその DB スキーマを消す。candidate のスキーマに同じ名前の連番 (inventory_seq) があると、
+    # 本番の起動時のスキーマ更新 (update) が連番を作らず、起動に失敗して Sync がタイムアウトする
+    - name: remove-candidate
       runAfter:
         - pipeline-summary
+      taskRef:
+        kind: Task
+        name: push-app-task
+      params:
+        - name: SCRIPT
+          value: |
+            #!/bin/bash
+            set -e
+            NS=quarkusdroneshop-demo
+            oc delete -k deploy/candidate -n $NS --ignore-not-found=true
+            PGPOD=$(oc get pod -n $NS -l postgres-operator.crunchydata.com/cluster=droneshopdb,postgres-operator.crunchydata.com/role=master -o jsonpath='{.items[0].metadata.name}')
+            oc exec -n $NS $PGPOD -c database -- psql -U postgres -d droneshopdb -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS droneshop_candidate_inventory CASCADE;"
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: argocd-release
+      runAfter:
+        - remove-candidate
       taskRef:
         kind: Task
         name: argocd-release
