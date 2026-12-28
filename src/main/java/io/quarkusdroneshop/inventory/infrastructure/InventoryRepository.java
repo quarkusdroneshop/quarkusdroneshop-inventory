@@ -34,6 +34,9 @@ public class InventoryRepository implements PanacheRepository<Inventory> {
         return result;
     }
 
+    /** 機材の在庫の基本の数 */
+    static final int INITIAL_QUANTITY = 9999;
+
     @Transactional
     void startup(@Observes StartupEvent event) {
         LOGGER.debug("loading inventory");
@@ -44,6 +47,10 @@ public class InventoryRepository implements PanacheRepository<Inventory> {
     private void loadInventory() {
 
         Stream.of(Item.values()).forEach(item -> {
+            // すでにある品目は、そのまま残す
+            if (Inventory.find("#Inventory.findByItem", item).firstResult() != null) {
+                return;
+            }
             ProductMaster productMaster = new ProductMaster(UUID.randomUUID(), item);
             productMaster.persist();
             Inventory inventory = new Inventory(
@@ -51,12 +58,12 @@ public class InventoryRepository implements PanacheRepository<Inventory> {
                     1.99,
                     3.99,
                     1,
-                    99,
+                    INITIAL_QUANTITY,
                     99,
                     LocalDate.of(2021, 10, 21),
                     LocalDate.now(),
                     33,
-                    99,
+                    INITIAL_QUANTITY,
                     0);
             inventory.persistAndFlush();
             LOGGER.debug("persisted: {}", inventory);
