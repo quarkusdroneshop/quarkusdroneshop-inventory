@@ -42,6 +42,10 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: QUARKUS_HIBERNATE_ORM_DATABASE_DEFAULT_SCHEMA, value: droneshop_candidate_inventory }
+      # 候補版のスキーマは空から始める。update だと、本番のスキーマの同じ名前の連番を見て、作らないことがある
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: QUARKUS_HIBERNATE_ORM_SCHEMA_MANAGEMENT_STRATEGY, value: drop-and-create }
       # PGSQL_URL の currentSchema は、Pipeline が、candidate 用に差し替える
   # nameSuffix は、Route の to.name (Service 名) までは、書き換えない
   - target: { kind: Route, name: inventory }
